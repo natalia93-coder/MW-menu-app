@@ -40,6 +40,12 @@ h3{font-size:18px;margin:0 0 10px}
 #order-total{border:1px solid #39ff1460;background:#101b0d;color:var(--mw-accent);border-radius:12px;padding:15px;font-size:20px;font-weight:700;text-align:right}
 .item-price{display:block;flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;color:#ddd}
 .access-card{margin:40px auto;text-align:center;padding:24px 18px;border:1px solid #333;border-radius:20px;background:#111;max-width:380px}.access-brand{letter-spacing:4px;font-weight:700;color:white;font-size:15px}.access-icon{display:block;width:60px;height:60px;margin:26px auto 16px;color:#39FF14}.access-card h2{color:#fff;font-size:23px;margin:12px 0}.access-card p{color:#aaa;line-height:1.5}.access-close{width:100%;margin-top:16px;background:#39FF14;color:#000;font-weight:700;border:0;border-radius:12px;padding:14px;font-size:16px}
+
+/* MW mobile: prevent accidental double-tap zoom, keep scroll and pinch accessibility. */
+html,body{touch-action:manipulation;max-width:100%;overflow-x:clip;overscroll-behavior-x:none}
+button,a,input,select,textarea,[role="button"],label{touch-action:manipulation}
+input,select,textarea{font-size:16px!important}
+button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>
