@@ -38,6 +38,7 @@ h3{font-size:18px;margin:0 0 10px}
 .qty-controls>span{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 .qty-btn{border:0;border-radius:7px;width:32px;height:34px;background:#363636;color:var(--mw-accent);font-size:20px;cursor:pointer}
 #order-total{border:1px solid #39ff1460;background:#101b0d;color:var(--mw-accent);border-radius:12px;padding:15px;font-size:20px;font-weight:700;text-align:right}
+.item-price{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -135,7 +136,11 @@ h3{font-size:18px;margin:0 0 10px}
           const row = document.createElement('div');
           row.className = 'item-row';
           const title = document.createElement('span');
-          title.textContent = name + " — " + item.price.toLocaleString('ru-RU') + " ₽";
+          title.append(document.createTextNode(name + " — "));
+          const priceLabel = document.createElement('span');
+          priceLabel.className = 'item-price';
+          priceLabel.textContent = item.price.toLocaleString('ru-RU').replace(/\s/g, "\u00A0") + "\u00A0₽";
+          title.appendChild(priceLabel);
           const controls = document.createElement('div');
           controls.className = 'qty-controls';
           const minus = document.createElement('button');
