@@ -33,17 +33,26 @@ textarea{resize:vertical;min-height:78px}
 h3{font-size:18px;margin:0 0 10px}
 #minimum{font-size:13px;color:var(--mw-accent);margin:0 0 12px}
 .item-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 12px;border:1px solid #333;border-radius:12px;background:#171717;margin:0 0 8px}
-.item-row>span{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
+.item-main{min-width:0;flex:1 1 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;font-size:14px;line-height:1.4}.item-name{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .qty-controls{display:flex;align-items:center;gap:9px;flex-shrink:0;background:#252525;border-radius:9px;padding:3px}
 .qty-controls>span{min-width:20px;text-align:center;font-variant-numeric:tabular-nums}
 .qty-btn{border:0;border-radius:7px;width:32px;height:34px;background:#363636;color:var(--mw-accent);font-size:20px;cursor:pointer}
 #order-total{border:1px solid #39ff1460;background:#101b0d;color:var(--mw-accent);border-radius:12px;padding:15px;font-size:20px;font-weight:700;text-align:right}
-.item-price{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums}
+.item-price{display:block;flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;color:#ddd}
+.access-card{margin:40px auto;text-align:center;padding:24px 18px;border:1px solid #333;border-radius:20px;background:#111;max-width:380px}.access-brand{letter-spacing:4px;font-weight:700;color:white;font-size:15px}.access-icon{display:block;width:60px;height:60px;margin:26px auto 16px;color:#39FF14}.access-card h2{color:#fff;font-size:23px;margin:12px 0}.access-card p{color:#aaa;line-height:1.5}.access-close{width:100%;margin-top:16px;background:#39FF14;color:#000;font-weight:700;border:0;border-radius:12px;padding:14px;font-size:16px}
 </style>
 </head>
 <body>
 
-  <div id="loading" class="loader">Загрузка актуального меню...</div>
+  <div id="loading" class="loader">Проверка доступа...</div>
+  <div id="access-denied" class="access-card" hidden>
+    <div class="access-brand">MISTY WOOD</div>
+    <svg class="access-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 15v3"/></svg>
+    <h2>Доступ ограничен</h2>
+    <p id="access-message">Оформление заказов КП доступно сотрудникам Misty Wood, состоящим в рабочей группе.</p>
+    <p>Для получения доступа обратитесь к руководителю.</p>
+    <button type="button" class="access-close" id="access-close">Закрыть</button>
+  </div>
 
   <div id="app" style="display: none;">
     <header class="mw-head"><svg class="mw-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h8"/></svg><div><h2>Заказ КП</h2><p class="mw-sub">Оформление заказа</p></div></header>
@@ -95,6 +104,9 @@ h3{font-size:18px;margin:0 0 10px}
     let minOrder = 0;
     let sending = false;
     let requestId = null;
+    let authorized = false;
+    let completed = false;
+    const initData = tg.initData || "";
 
     // Заполнение дат (Сегодня / Завтра)
     const dateSelect = document.getElementById('order-date');
@@ -108,11 +120,29 @@ h3{font-size:18px;margin:0 0 10px}
       <option value="${fmt(tomorrow)}">Завтра (${fmt(tomorrow)})</option>
     `;
 
+    function denyAccess(message) {
+      authorized = false;
+      tg.MainButton.hide();
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('access-denied').hidden = false;
+      if (message) document.getElementById('access-message').textContent = message;
+    }
+    document.getElementById('access-close').onclick = () => tg.close();
+
     // Загрузка динамических данных из Таблицы
     async function initApp() {
       try {
-        const res = await fetch(GAS_URL, {cache: 'no-store'});
+        if (!initData) { denyAccess("Откройте приложение непосредственно из Telegram."); return; }
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'text/plain;charset=UTF-8'},
+          body: JSON.stringify({action:'menu', initData})
+        });
         const data = await res.json();
+        if (data.status === 'forbidden') { denyAccess(data.message); return; }
+        if (data.status !== 'ok' || data.accessVerified !== true) throw new Error(data.message || "Сервер проверки доступа не обновлён.");
+        authorized = true;
 
         // Заполняем точки
         const locSelect = document.getElementById('location');
@@ -135,12 +165,15 @@ h3{font-size:18px;margin:0 0 10px}
           prices[name] = item.price;
           const row = document.createElement('div');
           row.className = 'item-row';
-          const title = document.createElement('span');
-          title.append(document.createTextNode(name + " — "));
+          const title = document.createElement('div');
+          title.className = 'item-main';
+          const nameLabel = document.createElement('span');
+          nameLabel.className = 'item-name';
+          nameLabel.textContent = name;
           const priceLabel = document.createElement('span');
           priceLabel.className = 'item-price';
-          priceLabel.textContent = item.price.toLocaleString('ru-RU').replace(/\s/g, "\u00A0") + "\u00A0₽";
-          title.appendChild(priceLabel);
+          priceLabel.textContent = "—\u00A0" + item.price.toLocaleString('ru-RU').replace(/\s/g, "\u00A0") + "\u00A0₽";
+          title.append(nameLabel, priceLabel);
           const controls = document.createElement('div');
           controls.className = 'qty-controls';
           const minus = document.createElement('button');
@@ -177,14 +210,14 @@ h3{font-size:18px;margin:0 0 10px}
       const total = totalKopecks() / 100;
       document.getElementById('order-total').textContent = "Итого: " + total.toLocaleString('ru-RU') + " ₽";
       tg.MainButton.text = total >= minOrder ? "ОФОРМИТЬ ЗАКАЗ · " + total.toLocaleString('ru-RU') + " ₽" : "МИНИМУМ " + minOrder.toLocaleString('ru-RU') + " ₽";
-      const ready = !sending && totalKopecks() >= Math.round(minOrder * 100);
+      const ready = authorized && !completed && !sending && totalKopecks() >= Math.round(minOrder * 100);
       tg.MainButton.setParams({color: ready ? "#39FF14" : "#333333", text_color: ready ? "#000000" : "#aaaaaa"});
       if (ready) tg.MainButton.enable();
       else tg.MainButton.disable();
     }
 
     function updateQty(item, change, element) {
-      if (sending) return;
+      if (sending || completed || !authorized) return;
       cart[item] = Math.min(999, Math.max(0, cart[item] + change));
       element.textContent = cart[item];
       requestId = null;
@@ -192,7 +225,7 @@ h3{font-size:18px;margin:0 0 10px}
     }
 
     tg.MainButton.onClick(async () => {
-      if (sending) return;
+      if (sending || completed || !authorized) return;
       const selectedItems = [];
       for (const [name, qty] of Object.entries(cart)) {
         if (qty > 0) selectedItems.push({ name, qty });
@@ -207,6 +240,8 @@ h3{font-size:18px;margin:0 0 10px}
 
       requestId = requestId || (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2));
       const payload = {
+        action: "order",
+        initData: initData,
         requestId: requestId,
         expectedTotal: totalKopecks() / 100,
         date: dateSelect.value,
@@ -227,11 +262,14 @@ h3{font-size:18px;margin:0 0 10px}
           body: JSON.stringify(payload)
         });
         const result = await res.json();
+        if (result.status === "forbidden") { denyAccess(result.message); return; }
         if (result.status === "success" || result.status === "duplicate") {
+          completed = true;
           tg.showAlert("Заказ принят: " + (result.id || ""), () => tg.close());
           return;
         }
         if (result.status === "partial") {
+          completed = true;
           tg.showAlert("Заказ записан, но доставка сообщения не подтверждена. Сообщите администратору номер " + result.id);
           return;
         }
@@ -241,7 +279,7 @@ h3{font-size:18px;margin:0 0 10px}
       } finally {
         sending = false;
         tg.MainButton.hideProgress();
-        renderTotal();
+        if (authorized) renderTotal();
       }
     });
 
