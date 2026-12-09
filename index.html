@@ -139,7 +139,9 @@ h3{font-size:18px;margin:0 0 10px}
           headers: {'Content-Type':'text/plain;charset=UTF-8'},
           body: JSON.stringify({action:'menu', initData})
         });
-        const data = await res.json();
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        let data;
+        try { data = await res.json(); } catch (_) { throw new Error('Сервер вернул не JSON. Проверьте доступ к веб-приложению и URL /exec.'); }
         if (data.status === 'forbidden') { denyAccess(data.message); return; }
         if (data.status !== 'ok' || data.accessVerified !== true) throw new Error(data.message || "Сервер проверки доступа не обновлён.");
         authorized = true;
@@ -198,7 +200,7 @@ h3{font-size:18px;margin:0 0 10px}
         tg.MainButton.show();
         renderTotal();
       } catch (err) {
-        document.getElementById('loading').innerText = "Не удалось загрузить меню с ценами. Проверьте Apps Script и лист «Меню».";
+        document.getElementById('loading').textContent = "Не удалось загрузить меню: " + (err instanceof TypeError ? "Сетевая ошибка или ограничение CORS. Проверьте журнал выполнений Apps Script." : (err.message || "Неизвестная ошибка"));
       }
     }
 
